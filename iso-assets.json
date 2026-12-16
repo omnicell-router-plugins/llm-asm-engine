@@ -1,0 +1,17 @@
+{
+  "version": "610.43.02",
+  "sourceCommit": "86856f779971146f807a7ae2a864b4aee147b553",
+  "firmwarePackage": {
+    "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/nvidia-firmware_610.43.02-1ubuntu1_amd64.deb",
+    "sha256": "4f641c40092037b1dcaf8a4659198facf35c13c7ee3005f534a54cf5f6d86a2a"
+  },
+  "firmwarePath": "lib/firmware/nvidia/610.43.02/gsp_ga10x.bin",
+  "firmwareSha256": "00da3fd9b41db8afd661c9dcec2a32a31d3c14b93e6d7112d4fb3f46876525ce",
+  "sourceFiles": {
+    "COPYING": "d8e96d29bc323000e7ba56102d77c88226a7a3d0d94e2081cb4b071ae9de4a06",
+    "src/nvidia/generated/g_bindata_kgspGetBinArchiveBooterLoadUcode_GA102.c": "04cd3db7f670adc4efd79d2e76217bb809fffddfbd6f1af884cde2af26dd39af",
+    "src/nvidia/generated/g_bindata_kgspGetBinArchiveBooterLoadUcode_AD102.c": "0504f640bc36d03c3b617b1d80cf6eee1c8022cdfffb52ed22405aaa316a1460",
+    "src/nvidia/generated/g_bindata_kgspGetBinArchiveGspRmBoot_GA102.c": "35e5aa9075ad3898b6022ffd5820c953d809caa7dabd530cfc1a83dc2a67c5bd",
+    "src/nvidia/generated/g_bindata_kgspGetBinArchiveGspRmBoot_AD102.c": "da110719ed6b680f26f3f7158f6731d1ff20fa859857238e23ac4935bd4cd91c"
+  }
+}

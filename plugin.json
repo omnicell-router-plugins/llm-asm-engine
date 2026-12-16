@@ -1,0 +1,17 @@
+{
+  "id": "llm-asm-engine",
+  "name": "llm.asm Engine",
+  "version": "0.3.6",
+  "apiVersion": 3,
+  "type": "local-engine",
+  "logo": "logo.svg",
+  "description": {
+    "en-US": "Official alesha-pro/llm.asm: native Linux SASS GPU engines and HTTP/SSE server, direct GGUF loading, and a per-model UEFI ISO export tool. Linux serving requires NVIDIA NVRM devices; WSL2 GPU serving is unsupported.",
+    "zh-CN": "官方 alesha-pro/llm.asm：原生 Linux SASS GPU 引擎和 HTTP/SSE 服务，直接加载 GGUF，并提供按模型导出 UEFI ISO 的工具。Linux 推理需要 NVIDIA NVRM 设备，不支持 WSL2 GPU 推理。"
+  },
+  "warningLabels": {
+    "runtime": {"en-US": "Install the official llm.asm SASS runtime from Local Engines.", "zh-CN": "请在本地引擎页面安装官方 llm.asm SASS 运行时。"},
+    "platform": {"en-US": "Serving requires native Linux x86-64 with NVIDIA /dev/nvidia* devices. ISO export is a separate build-and-boot workflow.", "zh-CN": "推理服务需要原生 Linux x86-64 和 NVIDIA /dev/nvidia* 设备。ISO 导出使用单独的构建和引导流程。"},
+    "nvrm": {"en-US": "NVIDIA /dev/nvidiactl is required for the official SASS runtime. Install a compatible NVIDIA kernel driver and check device access.", "zh-CN": "官方 SASS 运行时需要 NVIDIA /dev/nvidiactl。请安装兼容的 NVIDIA 内核驱动，并检查设备访问权限。"}
+  }
+}
