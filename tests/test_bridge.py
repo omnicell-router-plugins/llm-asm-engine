@@ -14,6 +14,24 @@ spec.loader.exec_module(bridge)
 
 
 class OfficialBridgeTests(unittest.TestCase):
+    def test_install_hint_matches_host_package_manager(self):
+        base = [('git', 'git'), ('nasm', 'nasm')]
+        cases = [
+            ('ID=ubuntu\nID_LIKE=debian\n', (), 'apt', base, 'apt-get install -y git nasm'),
+            ('ID="centos"\nID_LIKE="rhel fedora"\nVERSION_ID="7"\n', (), 'yum', base, 'yum install -y git nasm'),
+            ('ID="centos"\nID_LIKE="rhel fedora"\nVERSION_ID="9"\n', ('dnf',), 'dnf', base, 'dnf install -y git nasm'),
+            ('ID=rocky\nID_LIKE="rhel centos fedora"\n', ('dnf', 'yum'), 'dnf', base, 'dnf install -y git nasm'),
+            ('ID=arch\n', (), 'pacman', [('git', 'git'), ('python3', 'python3')], 'pacman -S --noconfirm git python'),
+            ('ID=alpine\n', (), 'apk', base, 'apk add --no-cache git nasm'),
+            ('ID="opensuse-leap"\nID_LIKE="suse opensuse"\n', (), 'zypper', base, 'zypper install -y git nasm'),
+        ]
+        for os_release, binaries, manager, missing, expected in cases:
+            self.assertEqual(bridge.detect_package_manager(os_release, lambda name, b=binaries: name in b), manager)
+            self.assertEqual(bridge.install_build_tools_hint(missing, manager), expected)
+        self.assertEqual(bridge.detect_package_manager('', lambda name: name == 'apt-get'), 'apt')
+        self.assertEqual(bridge.detect_package_manager('', lambda name: False), 'unknown')
+        self.assertEqual(bridge.install_build_tools_hint(base, 'unknown'), 'install these packages with your system package manager: git nasm')
+
     def test_source_refuses_unpinned_revision_without_running_any_command(self):
         with patch.object(bridge, 'run') as run:
             with self.assertRaises(ValueError):

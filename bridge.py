@@ -21,12 +21,93 @@ def run(argv, **kwargs):
     subprocess.run(list(map(str, argv)), check=True, **kwargs)
 
 
+DEBIAN_FAMILY = {'debian', 'ubuntu', 'linuxmint', 'pop', 'raspbian', 'kali', 'elementary', 'zorin', 'deepin', 'devuan'}
+RHEL_FAMILY = {'rhel', 'redhat', 'centos', 'fedora', 'rocky', 'almalinux', 'ol', 'amzn', 'oracle', 'scientific', 'cloudlinux'}
+ARCH_FAMILY = {'arch', 'manjaro', 'endeavouros', 'garuda', 'artix'}
+SUSE_FAMILY = {'suse', 'opensuse', 'opensuse-leap', 'opensuse-tumbleweed', 'sles', 'sled'}
+ALPINE_FAMILY = {'alpine'}
+PACKAGE_OVERRIDES = {'pacman': {'python3': 'python'}}
+
+
+def parse_os_release(content):
+    fields = {}
+    for raw in content.splitlines():
+        line = raw.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, value = line.split('=', 1)
+        key = key.strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+            value = value[1:-1]
+        fields[key] = value
+    return fields
+
+
+def _read_os_release():
+    for file in ('/etc/os-release', '/usr/lib/os-release'):
+        try:
+            with open(file, encoding='utf-8') as stream:
+                return stream.read()
+        except OSError:
+            continue
+    return ''
+
+
+def detect_package_manager(os_release=None, has_binary=None):
+    """Match the host distro (Ubuntu/Debian, CentOS/RHEL, Arch, Alpine, SUSE)
+    to its native package manager; never spawns anything."""
+    text = _read_os_release() if os_release is None else os_release
+    probe = (lambda name: shutil.which(name) is not None) if has_binary is None else has_binary
+    fields = parse_os_release(text)
+    ident = fields.get('ID', '').lower()
+    tokens = {ident, *fields.get('ID_LIKE', '').lower().split()}
+    tokens.discard('')
+    if tokens & DEBIAN_FAMILY:
+        return 'apt'
+    if tokens & RHEL_FAMILY:
+        return 'dnf' if probe('dnf') else 'yum'
+    if tokens & ARCH_FAMILY:
+        return 'pacman'
+    if tokens & ALPINE_FAMILY:
+        return 'apk'
+    if tokens & SUSE_FAMILY:
+        return 'zypper'
+    for binary, manager in (('apt-get', 'apt'), ('dnf', 'dnf'), ('yum', 'yum'),
+                            ('pacman', 'pacman'), ('apk', 'apk'), ('zypper', 'zypper')):
+        if probe(binary):
+            return manager
+    return 'unknown'
+
+
+def install_build_tools_hint(missing, manager=None):
+    chosen = detect_package_manager() if manager is None else manager
+    overrides = PACKAGE_OVERRIDES.get(chosen, {})
+    packages = []
+    for tool, package in missing:
+        name = overrides.get(tool, package)
+        if name not in packages:
+            packages.append(name)
+    names = ' '.join(packages)
+    commands = {
+        'apt': f'apt-get install -y {names}',
+        'dnf': f'dnf install -y {names}',
+        'yum': f'yum install -y {names}',
+        'pacman': f'pacman -S --noconfirm {names}',
+        'apk': f'apk add --no-cache {names}',
+        'zypper': f'zypper install -y {names}',
+    }
+    return commands.get(chosen, f'install these packages with your system package manager: {names}')
+
+
 def source(root, revision):
     if len(revision) != 40 or any(c not in '0123456789abcdef' for c in revision):
         raise ValueError('A full pinned upstream commit is required')
-    for tool in ('git', 'make', 'nasm', 'ld', 'python3', 'awk'):
-        if not shutil.which(tool):
-            raise RuntimeError(f'Missing build tool: {tool}')
+    required = (('git', 'git'), ('make', 'make'), ('nasm', 'nasm'), ('ld', 'binutils'), ('python3', 'python3'), ('awk', 'gawk'))
+    missing = [(tool, package) for tool, package in required if not shutil.which(tool)]
+    if missing:
+        tools = ', '.join(tool for tool, _ in missing)
+        raise RuntimeError(f'Missing build tools: {tools}. Install them first: {install_build_tools_hint(missing)}')
     src = root / 'source'
     if not src.exists():
         root.mkdir(parents=True, exist_ok=True)

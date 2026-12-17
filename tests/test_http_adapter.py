@@ -66,4 +66,35 @@ class HttpTests(unittest.TestCase):
             self.assertIn('Native engine HTTP 503',value)
             self.assertNotIn('HTTP/1.1',value)
 
+class EngineArgsExpansionTests(unittest.TestCase):
+    def test_group_expands_to_repeated_official_flags(self):
+        command = ['asm-llm-server', '--port', '1', '--engine-args',
+                   '--serve-abi', '--gpu', '0', '--max-seq', '65536', '--ple-gguf', '/p']
+        self.assertEqual(
+            adapter.expand_engine_args(command),
+            ['asm-llm-server', '--port', '1',
+             '--engine-arg', '--serve-abi', '--engine-arg', '--gpu', '--engine-arg', '0',
+             '--engine-arg', '--max-seq', '--engine-arg', '65536',
+             '--engine-arg', '--ple-gguf', '--engine-arg', '/p'],
+        )
+    def test_repeated_legacy_form_passes_through_unchanged(self):
+        command = ['asm-llm-server', '--engine-arg', '--serve-abi', '--engine-arg', '--gpu', '--engine-arg', '0']
+        self.assertEqual(adapter.expand_engine_args(command), command)
+    def test_sixteen_values_expand_and_seventeen_are_refused(self):
+        command = ['asm-llm-server', '--engine-args', *(['x'] * 16)]
+        expanded = adapter.expand_engine_args(command)
+        self.assertEqual(expanded.count('--engine-arg'), 16)
+        with self.assertRaises(ValueError):
+            adapter.expand_engine_args(['asm-llm-server', '--engine-args', *(['x'] * 17)])
+    def test_empty_or_repeated_group_is_refused(self):
+        for command in (['asm-llm-server', '--engine-args'],
+                        ['asm-llm-server', '--engine-args', 'a', '--engine-args', 'b']):
+            with self.assertRaises(ValueError):
+                adapter.expand_engine_args(command)
+    def test_reserved_tokens_inside_the_group_are_refused(self):
+        for token in ('--engine-arg', '--engine-args'):
+            with self.assertRaises(ValueError):
+                adapter.expand_engine_args(['asm-llm-server', '--engine-args', '--gpu', token, '0'])
+
+
 if __name__=='__main__': unittest.main()

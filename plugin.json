@@ -1,17 +1,120 @@
 {
   "id": "llm-asm-engine",
   "name": "llm.asm Engine",
-  "version": "0.3.6",
+  "version": "0.0.11",
   "apiVersion": 3,
   "type": "local-engine",
+  "changelog": [
+    {
+      "version": "0.0.11",
+      "date": "2026-12-17",
+      "notes": {
+        "zh-CN": "- 投产级边界修复：适配器拒绝未消费请求体的请求（超大 Content-Length、非法 Content-Length 或读体超时）时强制关闭连接并返回 `Connection: close`，避免残留 body 被当成下一个请求解析；`--engine-args` 内若混入 `--engine-arg`/`--engine-args` 直接报错，插件的 `extraArgs` 也拒绝这两个保留 token（只填参数值），不再把脏 token 传给引擎；网关启动/重启的 `spawnFor` 在等待启动计划（端口分配、元数据读取）返回后复查 run 是否仍存活且处于 starting，停止/删除落在该窗口时不再起进程也不再覆盖已关闭的行，避免留下无主的孤儿引擎；新增对应适配器与网关回归测试。",
+        "en-US": "- Production boundary fixes: the adapter now forces the connection closed with `Connection: close` whenever it rejects a request whose body was not consumed (oversized or invalid Content-Length, body read timeout), so leftover bytes can never be parsed as the next request; `--engine-args` values containing `--engine-arg`/`--engine-args` are refused, and the plugin's `extraArgs` rejects those reserved tokens too (list argument values only) instead of passing corrupt tokens to the engine; the gateway's `spawnFor` re-checks after the awaited launch plan (port allocation, metadata) that the run is still live and `starting`, so a stop/delete landing in that window neither spawns a process nor overwrites the closed row — no unowned orphan engine; adds adapter and gateway regression tests."
+      }
+    },
+    {
+      "version": "0.0.10",
+      "date": "2026-12-17",
+      "notes": {
+        "zh-CN": "- 启动命令行直观化：插件生成的核心参数改为单组 `--engine-args A B C`，适配器在拉起原生引擎前展开成官方 server 只认的重复 `--engine-arg A --engine-arg B` 形式；仍兼容旧的重复写法，并提前校验 `--engine-args` 唯一、非空且不超过官方 16 项上限；新增适配器展开与插件启动参数回归测试。",
+        "en-US": "- Readable launch command line: the plugin now emits the engine flags as one trailing `--engine-args A B C` group and the adapter expands it into the repeated `--engine-arg A --engine-arg B` form the official server CLI parses; the legacy repeated form still works, and invalid groups (repeated, empty, or above the official 16-value limit) are rejected early; adds adapter expansion and spawn-plan regression tests."
+      }
+    },
+    {
+      "version": "0.0.9",
+      "date": "2026-12-17",
+      "notes": {
+        "zh-CN": "- 客户端失联即中止上游生成：生成请求在读完请求体后由独立监视线程轮询客户端连接，收到 FIN/RST 立即关闭上游连接（含长 prefill、尚未输出首个 token 以及非流式等待阶段），不再等到下一次写失败或整段生成结束才释放 GPU；正常在线的客户端不受影响，客户端断开后不再尝试写错误帧；新增失联中止回归测试（流式、工具流式、非流式缓冲与在线客户端正常返回）。",
+        "en-US": "- Aborts upstream generation as soon as the client goes away: generation requests are watched by a dedicated monitor thread after the request body is read, and a client FIN/RST immediately closes the upstream connection (including long prefill, before the first token, and buffered waits), instead of waiting for a failed write or for generation to finish before freeing the GPU; connected clients are unaffected and no error frame is written to a departed client; adds disconnect-abort regression tests (stream, tool stream, buffered non-stream, and a healthy client completing normally)."
+      }
+    },
+    {
+      "version": "0.0.8",
+      "date": "2026-12-17",
+      "notes": {
+        "zh-CN": "- 崩溃自动重启守护加固：原生引擎异常退出仍以非零退出码传播给网关触发重启；适配器停止清理会终止并等待整个引擎进程组（含后端 worker）退出，超时升级 SIGKILL，避免重启后残留进程占用显存，并防护清理期间重复终止信号；网关侧任何未请求的退出（含退出码 0）均计入重启预算，网关重启后收养的存活引擎在之后死亡也会自动重启（此前会被静默关闭），停止/删除/网关退出会取消待执行的崩溃重启定时器，重启间隙清空失效 pid 并避免轮询误判刚启动的进程，模型已移除时重启失败并给出原因；新增适配器进程生命周期回归测试。",
+        "en-US": "- Hardens crash auto-restart supervision: a native engine failure still propagates its nonzero exit code to the gateway to trigger a restart; adapter shutdown cleanup now terminates and waits for the engine's whole process group (backend workers included), escalating to SIGKILL, so a respawn cannot race leftover GPU-holding workers, and duplicate termination signals cannot interrupt cleanup; on the gateway side every unrequested exit (including code 0) counts toward the restart budget, an adopted survivor that dies after a gateway restart is crash-restarted too (previously it was silently closed), stop/delete/gateway teardown cancel a pending crash-respawn timer, the dead pid is cleared during the restart gap and polling no longer mistakes an in-flight spawn for a pre-ready death, and a removed model fails the restart with a reason; adds adapter process-lifecycle regression tests."
+      }
+    },
+    {
+      "version": "0.0.7",
+      "date": "2026-12-17",
+      "notes": {
+        "zh-CN": "- HTTP 适配层性能与资源加固（不改变线上协议与方言输出）：流式文本改为分片收集避免逐块复制历史，工具 schema 每请求只解析一次，待定调用体按 UTF-8 字节上限快速判定；上游响应改为确定性关闭，客户端写失败/断开立即中止原生生成；带 Content-Length 的直通响应保留 keep-alive 复用，流式与分块响应仍按 Connection: close 关闭；监听 backlog 由 5 提升到 256 以避免并发建连突发被丢弃；新增并发流、连接复用与 backlog 回归测试。",
+        "en-US": "- HTTP adapter performance and resource hardening (wire protocol and dialect output unchanged): streamed text accumulates in chunks instead of copying history per feed, tool schemas are parsed once per request, and pending call bodies check the 64 KiB UTF-8 bound without re-encoding small chunks; upstream responses now close deterministically and a failed/disconnected client write aborts native generation immediately; length-delimited pass-through responses keep client keep-alive, while streaming and chunked responses still close; the listen backlog is raised from 5 to 256 so concurrent connect bursts are queued instead of dropped; adds regression tests for concurrent streams, connection reuse, and backlog capacity."
+      }
+    },
+    {
+      "version": "0.0.6",
+      "date": "2026-12-17",
+      "notes": {
+        "zh-CN": "- 模板来源优先扫描模型目录：启动时检查主 GGUF 所在目录、上级目录及 tokenizer/ 子目录中的 chat_template.jinja、chat_template.json、tokenizer_config.json（支持 HF 列表形式），命中则使用并上报 templateSource=external-dir；未命中仍依次回退 GGUF 内嵌 tokenizer.chat_template 与内置模板。显式 --chat-template 优先级最高。",
+        "en-US": "- Chat-template resolution now scans the model directory first: checks chat_template.jinja, chat_template.json and tokenizer_config.json (including HF list form) beside the main GGUF, in its parent directory, and in tokenizer/ subdirectories; a hit is reported as templateSource=external-dir. Falls back to the GGUF-embedded tokenizer.chat_template and then the built-in template. Explicit --chat-template keeps highest precedence."
+      }
+    },
+    {
+      "version": "0.0.5",
+      "date": "2026-12-17",
+      "notes": {
+        "zh-CN": "- 内部重构：将通用 Qwen XML 工具编解码模块 qwen35_tools.py 重命名为 qwen_xml_codec.py（同时服务 qwen35/qwen4 方言，消除误导性命名）；行为与协议不变，dialects/qwen3.json、qwen35.json、qwen4.json、none.json 继续保留。",
+        "en-US": "- Internal cleanup: renamed the generic Qwen XML tool-codec module from qwen35_tools.py to qwen_xml_codec.py (it serves both qwen35 and qwen4 dialects, removing the misleading name). Behavior and wire protocol unchanged; dialects/qwen3.json, qwen35.json, qwen4.json and none.json remain."
+      }
+    },
+    {
+      "version": "0.0.4",
+      "date": "2026-12-17",
+      "notes": {
+        "zh-CN": "- 工具调用层去硬编码：模型家族的提示词模板、ChatML 帧、调用分隔标签、编解码参数及策略控制语全部迁入 dialects/*.json 与 dialects/templates/*.jinja 资源，llm-asm-http.py / qwen35_tools.py 不再包含任何模型族提示词或标签常量；新增纯标准库 GGUF 元数据读取（gguf_meta.py）与方言注册表（tool_dialects.py），启动时动态加载内置资源并支持外置方式：--dialects-dir/OCR_LLM_ASM_DIALECTS_DIR 覆盖或扩展方言（支持 extends）、--chat-template 外置 Jinja 模板、--model 读取 GGUF 内 tokenizer.chat_template（Qwen4 启用，缺失则回退内置，损坏/缺失失败关闭）；插件内置 vendor Jinja2/MarkupSafe 纯 Python 实现，不依赖远程环境预装任何包；capabilities 增加 templateSource 报告模板来源；Qwen4 内置模板直接使用官方 GGUF chat template，渲染输出与原金样逐字节一致。",
+        "en-US": "- Removes hardcoded tool-dialect data: per-family prompt templates, ChatML frames, call delimiters, codec parameters and policy-control text now live in dialects/*.json and dialects/templates/*.jinja; llm-asm-http.py and qwen35_tools.py contain no model-family prompt or delimiter constants. Adds a pure-stdlib GGUF metadata reader (gguf_meta.py) and a dialect registry (tool_dialects.py) that loads built-in resources at startup and supports external sources: --dialects-dir / OCR_LLM_ASM_DIALECTS_DIR overlays or extends dialects (with extends), --chat-template takes an external Jinja template, and --model reads tokenizer.chat_template from the GGUF (enabled for Qwen4; absent key falls back to built-in, unreadable or invalid input fails closed). Ships vendored Jinja2/MarkupSafe Python sources under vendor/ so no host pre-installation is required; capabilities now reports templateSource; the built-in Qwen4 template is the official GGUF chat template and renders byte-identically to the previous golden prompt."
+      }
+    },
+    {
+      "version": "0.0.3",
+      "date": "2026-12-17",
+      "notes": {
+        "zh-CN": "- 工具调用层重构为按模型家族注册的方言适配器（qwen3 / qwen35 / qwen4 / none）：一张适配器注册表同时决定 --tool-format 可选项、能力探测返回的 format、工具提示词模板、历史与工具结果渲染、生成前缀及调用编解码，传输、请求策略与流式状态机保持共享；网关侧的架构表 ARCH_SPECS 单表决定后端二进制、工具方言、聊天模板、上下文上限及 Qwen4 的 PLE/直启路径；新增穷举回归测试（逐方言金样提示词、HTTP 往返、能力矩阵、未知方言与畸形历史的前置拒绝），Qwen3 / Qwen3.5 / Qwen4 既有提示词字节与行为保持不变。",
+        "en-US": "- Refactors the tool-calling layer into registered per-family dialect adapters (qwen3 / qwen35 / qwen4 / none): one adapter registry now drives the --tool-format choices, the capability format, the tools preamble, history and tool-result rendering, the generation prefix and the call codec, while transport, request policy and the streaming state machine stay shared; the gateway-side ARCH_SPECS table is the single source for backend binary, tool dialect, chat template, context cap and Qwen4's PLE/direct-launch path; adds exhaustive regression tests (per-dialect golden prompts, HTTP round trips, capability matrix, upfront refusal of unknown dialects and malformed history) with existing Qwen3 / Qwen3.5 / Qwen4 prompt bytes and behavior unchanged."
+      }
+    },
+    {
+      "version": "0.0.2",
+      "date": "2026-12-17",
+      "notes": {
+        "zh-CN": "- 新增 Qwen4（qwen4exp）函数工具调用支持：网关按模型架构探测并放行 qwen4 方言，启动参数改为 --tool-format qwen4（旧运行进程探测不一致仍会被拒绝）；适配器按 Qwen4 官方 chat template 生成提示词（Reasoning effort is set to off. 系统引导、精确的闭合空思考块、精确的生成前缀）、以原生 tool 角色回填工具结果、并将连续工具结果按最近一次 assistant tool_calls 的 tool_call_id 顺序排列（无法全部解析时保持输入顺序）；纯文本请求与其他架构（Qwen3/Qwen3.5）行为保持不变。",
+        "en-US": "- Adds Qwen4 (qwen4exp) function-tool calling: the gateway probes and admits the qwen4 dialect, launches the adapter with --tool-format qwen4 (a stale run reporting another dialect is still refused); the adapter follows Qwen4's official chat template (the \"Reasoning effort is set to off.\" system lead, the exact closed empty think block and generation prefix), returns tool results as native tool-role turns, and orders consecutive text-only tool results by the latest assistant's tool_call_id order (falling back to input order when an id does not resolve); plain-text requests and Qwen3/Qwen3.5 behavior are unchanged."
+      }
+    },
+    {
+      "version": "0.0.1",
+      "date": "2026-12-16",
+      "notes": {
+        "zh-CN": "- 从官方源码编译 llm.asm SASS 运行时并直接加载 GGUF，内置构建工具环境检查与按发行版（Ubuntu/Debian、CentOS/RHEL 等）给出的安装引导；启动前按官方 loader 校验 head_dim、几何参数（embedding/层数/专家/SSM 等）与 Qwen4 的 IQ4_NL PLE 侧车（收录 Qwen4-35B-A3B 共 9 个已按官方 loader 权重类型白名单核验的量化尺寸：UD-IQ4_XS、UD-Q4_K_M、UD-Q5_K_S、UD-Q5_K_M、UD-Q5_K_XL、UD-Q6_K、UD-Q6_K_XL、Q8_0、UD-Q8_K_XL；大尺寸自带 Q5_1/Q8_0 PLE 会被仅接受 IQ4_NL 的校验拒绝，因此复用仓库 UD-IQ4_XS 的 IQ4_NL PLE 表，运行时自动配对或回退到同仓库通过校验的 IQ4_NL 表；Qwen4 直启官方 asm-llm-server 以绕开 llm-asm 门面对 split.count>1 的拒绝），并收录 Qwen3.6-35B-A3B（qwen35moe，embedding 2048/40 层/head_dim 256）10 个通过张量类型白名单的单文件量化（UD-Q4_K_S、UD-Q4_K_M、UD-Q4_K_XL、UD-Q5_K_S、UD-Q5_K_M、UD-Q5_K_XL、UD-Q6_K、UD-Q6_K_XL、Q8_0、UD-Q8_K_XL）；提前拦截 Llama 3.2 1B、Qwen3.5/3.6/3.8-27B（embedding 5120）、Qwen3.8-Flash-Next（PLE 元数据仅 8 项/loader 要求 16 项、GQA 24/2 非 2 的幂、三分片+28.8GB PLE 非双文件对）等不兼容模型并给出替代建议；市场目录仅保留已按官方 loader 校验且固定 revision/SHA-256 的种子文件（含 Qwen4 双文件多量化与 Qwen3.6 多量化），刷新时不再动态加入未经校验的模型。",
+        "en-US": "- Builds the official llm.asm SASS runtime from source for direct GGUF serving, with a build-toolchain environment check and per-distro (Ubuntu/Debian, CentOS/RHEL, ...) install guidance; validates head_dim, official loader geometry limits (embedding, layers, experts, SSM, ...) and the Qwen4 IQ4_NL PLE sidecar (nine Qwen4-35B-A3B quants verified against the official loader weight-type whitelist: UD-IQ4_XS, UD-Q4_K_M, UD-Q5_K_S, UD-Q5_K_M, UD-Q5_K_XL, UD-Q6_K, UD-Q6_K_XL, Q8_0, UD-Q8_K_XL; larger quants reuse the repository's UD-IQ4_XS IQ4_NL PLE table because their own Q5_1/Q8_0 sidecars are rejected by the IQ4_NL-only check, with automatic pairing or sibling fallback to a verified IQ4_NL table; Qwen4 launches official asm-llm-server directly to bypass the llm-asm facade rejecting split.count>1), and catalogues ten verified single-file Qwen3.6-35B-A3B quantizations (qwen35moe, embedding 2048 / 40 layers / head_dim 256: UD-Q4_K_S, UD-Q4_K_M, UD-Q4_K_XL, UD-Q5_K_S, UD-Q5_K_M, UD-Q5_K_XL, UD-Q6_K, UD-Q6_K_XL, Q8_0, UD-Q8_K_XL) whose tensor types pass the host whitelist; before launch, it rejects incompatible files such as Llama 3.2 1B, Qwen3.5/3.6/3.8-27B (embedding 5120), and Qwen3.8-Flash-Next (PLE metadata has 8 entries vs the loader's required 16, GQA 24/2 is not a power of two, and it ships as three main shards plus a 28.8 GB PLE shard instead of a two-file pair) with alternatives; the catalog keeps only verified seed files (including Qwen4 two-file multi-quant pairs and Qwen3.6 multi-quant files) with pinned revisions/SHA-256 and refresh never discovers unverified models."
+      }
+    }
+  ],
   "logo": "logo.svg",
   "description": {
     "en-US": "Official alesha-pro/llm.asm: native Linux SASS GPU engines and HTTP/SSE server, direct GGUF loading, and a per-model UEFI ISO export tool. Linux serving requires NVIDIA NVRM devices; WSL2 GPU serving is unsupported.",
     "zh-CN": "官方 alesha-pro/llm.asm：原生 Linux SASS GPU 引擎和 HTTP/SSE 服务，直接加载 GGUF，并提供按模型导出 UEFI ISO 的工具。Linux 推理需要 NVIDIA NVRM 设备，不支持 WSL2 GPU 推理。"
   },
   "warningLabels": {
-    "runtime": {"en-US": "Install the official llm.asm SASS runtime from Local Engines.", "zh-CN": "请在本地引擎页面安装官方 llm.asm SASS 运行时。"},
-    "platform": {"en-US": "Serving requires native Linux x86-64 with NVIDIA /dev/nvidia* devices. ISO export is a separate build-and-boot workflow.", "zh-CN": "推理服务需要原生 Linux x86-64 和 NVIDIA /dev/nvidia* 设备。ISO 导出使用单独的构建和引导流程。"},
-    "nvrm": {"en-US": "NVIDIA /dev/nvidiactl is required for the official SASS runtime. Install a compatible NVIDIA kernel driver and check device access.", "zh-CN": "官方 SASS 运行时需要 NVIDIA /dev/nvidiactl。请安装兼容的 NVIDIA 内核驱动，并检查设备访问权限。"}
+    "runtime": {
+      "en-US": "Install the official llm.asm SASS runtime from Local Engines.",
+      "zh-CN": "请在本地引擎页面安装官方 llm.asm SASS 运行时。"
+    },
+    "platform": {
+      "en-US": "Serving requires native Linux x86-64 with NVIDIA /dev/nvidia* devices. ISO export is a separate build-and-boot workflow.",
+      "zh-CN": "推理服务需要原生 Linux x86-64 和 NVIDIA /dev/nvidia* 设备。ISO 导出使用单独的构建和引导流程。"
+    },
+    "nvrm": {
+      "en-US": "NVIDIA /dev/nvidiactl is required for the official SASS runtime. Install a compatible NVIDIA kernel driver and check device access.",
+      "zh-CN": "官方 SASS 运行时需要 NVIDIA /dev/nvidiactl。请安装兼容的 NVIDIA 内核驱动，并检查设备访问权限。"
+    },
+    "toolchain": {
+      "en-US": "The official runtime is built from source and is missing required build tools: {tools}. Install them first with your system package manager, for example: {install}",
+      "zh-CN": "官方运行时需要从源码编译，当前缺少构建工具：{tools}。请先用系统包管理器安装，例如：{install}"
+    }
   }
 }

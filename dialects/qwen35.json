@@ -1,0 +1,33 @@
+{
+  "id": "qwen35",
+  "functionTools": true,
+  "codec": "qwen-xml",
+  "ordering": null,
+  "notice": null,
+  "toolsTemplate": "# Tools\n\nYou have access to the following functions:\n\n<tools>\n{tools}\n</tools>\n\nIf you choose to call a function ONLY reply in the following format with NO suffix:\n<tool_call>\n<function=example_function_name>\n<parameter=example_parameter_1>\nvalue_1\n</parameter>\n</function>\n</tool_call>\n\nFunction calls MUST follow this format. Required parameters MUST be specified.\nIf no function call is needed, answer normally.",
+  "frame": {
+    "messageTemplate": "<|im_start|>{role}\n{content}",
+    "assistantTemplate": null,
+    "assistantTrim": false,
+    "messageClose": "<|im_end|>\n",
+    "callGap": "\n",
+    "toolResult": "<|im_start|>user\n<tool_response>\n{content}\n</tool_response><|im_end|>\n",
+    "generationPrefix": "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+  },
+  "call": {
+    "open": "<tool_call>",
+    "close": "</tool_call>",
+    "inline": false
+  },
+  "xml": {
+    "functionOpen": "<function=",
+    "functionClose": ">",
+    "functionEnd": "</function>",
+    "parameterOpen": "<parameter=",
+    "parameterClose": ">",
+    "parameterEnd": "</parameter>"
+  },
+  "chatTemplate": null,
+  "templateVars": {},
+  "allowModelTemplate": false
+}

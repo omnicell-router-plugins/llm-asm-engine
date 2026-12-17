@@ -23,11 +23,12 @@ describe('official native HTTP semantics', () => {
   test.each(['topP', 'topK', 'seed', 'presencePenalty', 'frequencyPenalty'])('refuses sampling parameter %s before the native server can ignore it', (key) => {
     expect(validateRequest({ ...base, generation: { [key]: 1 } })?.parameter).toBe(`generation.${key}`);
   });
-  test('refuses tools, replay items and cache instructions explicitly', () => {
+  test('refuses tools, replay items and unsupported format while tolerating request-level cache hints', () => {
     expect(validateRequest({ ...base, tools: [{ type: 'function', function: { name: 'f', description: 'test', parameters: {} } }] })?.parameter).toBe('tools');
     expect(validateRequest({ ...base, input: [{ type: 'tool_result', callId: 'c', content: [] }] })?.parameter).toBe('input.tool_result');
     expect(validateRequest({ ...base, input: [{ type: 'reasoning', text: 'previous reasoning' }] })?.parameter).toBe('input.reasoning');
-    expect(validateRequest({ ...base, cache: { key: 'prefix' } })?.parameter).toBe('cache');
+    expect(validateRequest({ ...base, cache: { key: 'prefix', retention: '24h' } })).toBeNull();
+    expect(validateRequest({ ...base, input: [{ type: 'message', role: 'user', cache: { type: 'ephemeral' }, content: [{ type: 'text', text: 'hi' }] }] })?.parameter).toBe('input.message metadata');
     expect(validateRequest({ ...base, text: { format: { type: 'json_object' } } })?.parameter).toBe('text');
   });
   test('rejects a developer prompt or image rather than dropping it', () => {

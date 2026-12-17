@@ -1,0 +1,25 @@
+{
+  "id": "qwen3",
+  "functionTools": true,
+  "codec": "json",
+  "ordering": null,
+  "notice": null,
+  "toolsTemplate": "# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{tools}\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{{\"name\": <function-name>, \"arguments\": <args-json-object>}}\n</tool_call>",
+  "frame": {
+    "messageTemplate": "<|im_start|>{role}\n{content}",
+    "assistantTemplate": null,
+    "assistantTrim": false,
+    "messageClose": "<|im_end|>\n",
+    "callGap": "\n",
+    "toolResult": "<|im_start|>user\n<tool_response>\n{content}\n</tool_response><|im_end|>\n",
+    "generationPrefix": "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+  },
+  "call": {
+    "open": "<tool_call>",
+    "close": "</tool_call>",
+    "inline": false
+  },
+  "chatTemplate": null,
+  "templateVars": {},
+  "allowModelTemplate": false
+}

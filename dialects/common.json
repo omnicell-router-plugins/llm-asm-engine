@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "dialectOrder": ["qwen3", "qwen35", "qwen4", "none"],
+  "policyControls": {
+    "none": "For this response do not call any tools.",
+    "forced": "For this response you must call the function {name}.",
+    "required": "For this response you must call at least one of the declared functions.",
+    "noParallel": "For this response call at most one function."
+  },
+  "templates": {
+    "systemPreamble": "<|im_start|>system\n{lead}<|im_end|>\n",
+    "controlMessage": "<|im_start|>system\n{controls}<|im_end|>\n",
+    "callBlock": "{open}\n{encoded}\n{close}"
+  },
+  "jinja": {
+    "jsonDumps": {
+      "sort_keys": false,
+      "ensure_ascii": false,
+      "separators": [",", ":"]
+    }
+  }
+}

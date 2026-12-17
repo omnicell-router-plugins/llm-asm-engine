@@ -1,0 +1,27 @@
+{
+  "id": "qwen4",
+  "functionTools": true,
+  "codec": "qwen-xml",
+  "ordering": "tool-call-id",
+  "notice": null,
+  "toolsTemplate": null,
+  "frame": null,
+  "call": {
+    "open": "<tool_call>",
+    "close": "</tool_call>",
+    "inline": true
+  },
+  "xml": {
+    "functionOpen": "<function=",
+    "functionClose": ">",
+    "functionEnd": "</function>",
+    "parameterOpen": "<parameter=",
+    "parameterClose": ">",
+    "parameterEnd": "</parameter>"
+  },
+  "chatTemplate": "templates/qwen4.jinja",
+  "templateVars": {
+    "enable_thinking": false
+  },
+  "allowModelTemplate": true
+}

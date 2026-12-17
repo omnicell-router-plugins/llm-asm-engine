@@ -23,35 +23,121 @@ function singleGguf(
   };
 }
 
+// Qwen4 is delivered by Unsloth as two-file pairs: a `...-00001-of-00002.gguf`
+// main shard plus an IQ4_NL PLE table. The pinned qwen35 loader (`gg_parse_ple_mem`)
+// accepts only IQ4_NL (GGML type 20) for `per_layer_token_embd.weight`, so a
+// larger quant's own Q5_1/Q8_0 PLE sidecar cannot be used; those pairs point at
+// the repository's canonical IQ4_NL shard in UD-IQ4_XS instead.
+const QWEN4_REPO = 'unsloth/Qwen4-35B-A3B-GGUF';
+const QWEN4_REVISION = '3260a77d6f04ad2a5b227b1915b6a1d148140fad';
+const QWEN4_CREATED_AT = '2026-12-03T04:11:31.000Z';
+const QWEN4_PLE_SIZE = 11520258240;
+const QWEN4_PLE_SHA256 = '419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4';
+
+function qwen4Pair(
+  id: string,
+  quant: string,
+  about: string,
+  mainBytes: number,
+  mainSha256: string,
+  pleDir: string = quant,
+): EngineCatalogModel {
+  const prefix = `Qwen4-35B-A3B-${quant}`;
+  const main = `${quant}/${prefix}-00001-of-00002.gguf`;
+  const ple = `${pleDir}/Qwen4-35B-A3B-${pleDir}-00002-of-00002.gguf`;
+  return {
+    id,
+    about,
+    repo: QWEN4_REPO,
+    revision: QWEN4_REVISION,
+    createdAt: QWEN4_CREATED_AT,
+    files: [
+      { path: main, size: mainBytes, sha256: mainSha256 },
+      { path: ple, size: QWEN4_PLE_SIZE, sha256: QWEN4_PLE_SHA256, role: 'ple' },
+    ],
+    anchor: main,
+    downloadBytes: mainBytes + QWEN4_PLE_SIZE,
+    requires: ['nvidia'],
+    vendor: false,
+  };
+}
+
 // Immutable Hub revisions and file digests verified against Hugging Face API (2026-12-16).
-// Ordered newest / most advanced first, descending by size and precision within each family.
-export const CATALOG: EngineCatalog = {
-  version: 'official-sass-2026-12-16',
+// Bumping the version string changes the seed fingerprint and discards any
+// persisted catalog snapshot whose rows were discovered under an older filter
+// (e.g. Llama 3.2 1B rows the loader cannot run).
+const SEED_CATALOG: EngineCatalog = {
+  version: 'official-sass-2026-12-17-r7',
   families: [
     {
       id: 'qwen4',
       title: 'Qwen4',
-      by: 'Qwen / LM Studio GGUF',
-      about: 'Flagship Qwen4 MoE single-file GGUF served by the official qwen35 SASS backend (PLE sidecar is extracted automatically via Build).',
+      by: 'Qwen / Unsloth GGUF',
+      about: 'Flagship Qwen4-35B-A3B MoE loaded by the official qwen35 SASS backend across Unsloth two-file pairs. Every size pins a main shard plus a verified IQ4_NL (type 20) PLE table (11.5 GB) the engine reads via --ple-gguf; larger quants reuse the repository’s UD-IQ4_XS IQ4_NL table because the pinned loader rejects their Q5_1/Q8_0 sidecars.',
       tags: ['chat', 'reasoning'],
       architectures: ['qwen4exp'],
       layout: { kind: 'gguf-inplace', arch: 'qwen4exp' },
       models: [
-        singleGguf('35B-A3B-Q4_K_M', 'Qwen4 35B-A3B MoE, Q4_K_M (auto-extracts PLE sidecar on Build)', 'lmstudio-community/Qwen4-35B-A3B-GGUF', 'bfb8d610311d828f233e15a756c7e99210ec1bf2', '2026-12-04T02:41:07.000Z', 'Qwen4-35B-A3B-Q4_K_M.gguf', 36078191840, 'f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b'),
+        qwen4Pair('35B-A3B-UD-IQ4_XS', 'UD-IQ4_XS',
+          'Official-flagship Qwen4 35B-A3B MoE: UD-IQ4_XS main shard + matching IQ4_NL PLE table (32.0 GB total, 24 GB+ VRAM)',
+          20516282464, '9ac1d6d207656af457571f7acd06896f0af1a71c40cd14ea1c99d2c1d2bd1832'),
+        qwen4Pair('35B-A3B-UD-Q8_K_XL', 'UD-Q8_K_XL',
+          'Qwen4 35B-A3B MoE: UD-Q8_K_XL main shard + IQ4_NL PLE table (52.1 GB total)',
+          40530169952, '30782cc438e6bf541166a1794252426276413fcb038ad1acd742ebc543011ee8', 'UD-IQ4_XS'),
+        qwen4Pair('35B-A3B-Q8_0', 'Q8_0',
+          'Qwen4 35B-A3B MoE: Q8_0 main shard + IQ4_NL PLE table (49.8 GB total)',
+          38232743776, '6c05843b3969dfe5cddd363859390cbd3c945442feee71928c03a15ac539ba04', 'UD-IQ4_XS'),
+        qwen4Pair('35B-A3B-UD-Q6_K_XL', 'UD-Q6_K_XL',
+          'Qwen4 35B-A3B MoE: UD-Q6_K_XL main shard + IQ4_NL PLE table (42.0 GB total)',
+          30450999392, '106ea147064cf7844dd3c078c294542cdf71280bb71cd9fed33a3cfebbf41f33', 'UD-IQ4_XS'),
+        qwen4Pair('35B-A3B-UD-Q6_K', 'UD-Q6_K',
+          'Qwen4 35B-A3B MoE: UD-Q6_K main shard + IQ4_NL PLE table (40.7 GB total)',
+          29186981984, '7a514ffeccea084e8e3713aac9b63f0df1d14c39b2aa806b845ae2645d4d550a', 'UD-IQ4_XS'),
+        qwen4Pair('35B-A3B-UD-Q5_K_XL', 'UD-Q5_K_XL',
+          'Qwen4 35B-A3B MoE: UD-Q5_K_XL main shard + IQ4_NL PLE table (39.4 GB total)',
+          27838636640, '22db74d363c3e30d1c5d6aee2a73cecbf845cb4d072119bafe2b942cd26639a3', 'UD-IQ4_XS'),
+        qwen4Pair('35B-A3B-UD-Q5_K_M', 'UD-Q5_K_M',
+          'Qwen4 35B-A3B MoE: UD-Q5_K_M main shard + IQ4_NL PLE table (38.5 GB total)',
+          27017822816, 'c771c1adb2327a9948a272853e727b2e416a2e8f05b1f2dd4dfc73a9cb05db5d', 'UD-IQ4_XS'),
+        qwen4Pair('35B-A3B-UD-Q5_K_S', 'UD-Q5_K_S',
+          'Qwen4 35B-A3B MoE: UD-Q5_K_S main shard + IQ4_NL PLE table (37.4 GB total)',
+          25898205792, 'e65c5fe755ffb60147fd533a185d310a0a25d09237537dd8081a0d8595401f46', 'UD-IQ4_XS'),
+        qwen4Pair('35B-A3B-UD-Q4_K_M', 'UD-Q4_K_M',
+          'Qwen4 35B-A3B MoE: UD-Q4_K_M main shard + matching IQ4_NL PLE table (35.2 GB total)',
+          23664328800, 'd37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433'),
+      ],
+    },
+    {
+      id: 'qwen36',
+      title: 'Qwen3.6',
+      by: 'Qwen / Unsloth GGUF',
+      about: 'Qwen3.6-35B-A3B hybrid DeltaNet + MoE single-file GGUFs (embedding 2048, 40 layers, head_dim 256) loaded by the official qwen35 SASS backend. Only K-quants whose tensor types pass the host gemv whitelist are listed; Qwen3.6-27B declares embedding_length 5120 and is rejected by the pinned loader.',
+      tags: ['chat', 'reasoning'],
+      architectures: ['qwen35moe'],
+      layout: { kind: 'gguf-inplace', arch: 'qwen35moe' },
+      models: [
+        singleGguf('35B-A3B-UD-Q4_K_S', 'Qwen3.6 35B-A3B hybrid MoE, UD-Q4_K_S', 'unsloth/Qwen3.6-35B-A3B-GGUF', 'a483e9e6cbd595906af30beda3187c2663a1118c', '2026-04-16T04:31:31.000Z', 'Qwen3.6-35B-A3B-UD-Q4_K_S.gguf', 20893015008, 'a8138f183e3993f12cdc23afd2babb8cdb084e64088ce4a256d49101d47b949c'),
+        singleGguf('35B-A3B-UD-Q4_K_M', 'Qwen3.6 35B-A3B hybrid MoE, UD-Q4_K_M', 'unsloth/Qwen3.6-35B-A3B-GGUF', 'a483e9e6cbd595906af30beda3187c2663a1118c', '2026-04-16T04:31:31.000Z', 'Qwen3.6-35B-A3B-UD-Q4_K_M.gguf', 22134528992, 'ac0e2c1189e055faa36eff361580e79c5bd6f8e76bffb4ce547f167d53e31a61'),
+        singleGguf('35B-A3B-UD-Q4_K_XL', 'Qwen3.6 35B-A3B hybrid MoE, UD-Q4_K_XL', 'unsloth/Qwen3.6-35B-A3B-GGUF', 'a483e9e6cbd595906af30beda3187c2663a1118c', '2026-04-16T04:31:31.000Z', 'Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf', 22360456160, '707a55a8a4397ecde44de0c499d3e68c1ad1d240d1da65826b4949d1043f4450'),
+        singleGguf('35B-A3B-UD-Q5_K_S', 'Qwen3.6 35B-A3B hybrid MoE, UD-Q5_K_S', 'unsloth/Qwen3.6-35B-A3B-GGUF', 'a483e9e6cbd595906af30beda3187c2663a1118c', '2026-04-16T04:31:31.000Z', 'Qwen3.6-35B-A3B-UD-Q5_K_S.gguf', 24942050272, '31d886cbd8c3db2e66f4366cbfed93389cb982bdced1caa37262befdb34f5715'),
+        singleGguf('35B-A3B-UD-Q5_K_M', 'Qwen3.6 35B-A3B hybrid MoE, UD-Q5_K_M', 'unsloth/Qwen3.6-35B-A3B-GGUF', 'a483e9e6cbd595906af30beda3187c2663a1118c', '2026-04-16T04:31:31.000Z', 'Qwen3.6-35B-A3B-UD-Q5_K_M.gguf', 26456194016, 'c13ce26253ea334df472bd8fbd2d6da66d8a41195c17f6fcbf44c4d20ece0932'),
+        singleGguf('35B-A3B-UD-Q5_K_XL', 'Qwen3.6 35B-A3B hybrid MoE, UD-Q5_K_XL', 'unsloth/Qwen3.6-35B-A3B-GGUF', 'a483e9e6cbd595906af30beda3187c2663a1118c', '2026-04-16T04:31:31.000Z', 'Qwen3.6-35B-A3B-UD-Q5_K_XL.gguf', 26592508896, '25233af7642e3a91bd52cc4aeefdbd4a117479088e06cf1aea5b6bedb443c506'),
+        singleGguf('35B-A3B-UD-Q6_K', 'Qwen3.6 35B-A3B hybrid MoE, UD-Q6_K', 'unsloth/Qwen3.6-35B-A3B-GGUF', 'a483e9e6cbd595906af30beda3187c2663a1118c', '2026-04-16T04:31:31.000Z', 'Qwen3.6-35B-A3B-UD-Q6_K.gguf', 29308320736, '4fe53b148b46f9b88830e2a3055c5b15c3a4d1e3ddc9a1384a108d8b9d59f043'),
+        singleGguf('35B-A3B-UD-Q6_K_XL', 'Qwen3.6 35B-A3B hybrid MoE, UD-Q6_K_XL', 'unsloth/Qwen3.6-35B-A3B-GGUF', 'a483e9e6cbd595906af30beda3187c2663a1118c', '2026-04-16T04:31:31.000Z', 'Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf', 31843777504, 'f6b6c6d5cfa6f00d964eeb7add28eb14ce7481734d506b90681007678cd2c484'),
+        singleGguf('35B-A3B-Q8_0', 'Qwen3.6 35B-A3B hybrid MoE, Q8_0', 'unsloth/Qwen3.6-35B-A3B-GGUF', 'a483e9e6cbd595906af30beda3187c2663a1118c', '2026-04-16T04:31:31.000Z', 'Qwen3.6-35B-A3B-Q8_0.gguf', 36903140320, 'd1a395809f65a43a13ad119eb4e7acdef1ac6d68120f39902c8ab96e72794a59'),
+        singleGguf('35B-A3B-UD-Q8_K_XL', 'Qwen3.6 35B-A3B hybrid MoE, UD-Q8_K_XL', 'unsloth/Qwen3.6-35B-A3B-GGUF', 'a483e9e6cbd595906af30beda3187c2663a1118c', '2026-04-16T04:31:31.000Z', 'Qwen3.6-35B-A3B-UD-Q8_K_XL.gguf', 38451182560, 'b762215c5f507f4865df4ac3d1afa803828afa41e05ecac3fac431a67bbd88e8'),
       ],
     },
     {
       id: 'qwen35',
       title: 'Qwen3.5',
       by: 'Qwen / Unsloth GGUF',
-      about: 'Hybrid DeltaNet + MoE Qwen3.5 / 3.8 single-file GGUFs loaded by the official qwen35 SASS backend (text inference only).',
+      about: 'Hybrid DeltaNet + MoE Qwen3.5 single-file GGUFs loaded by the official qwen35 SASS backend (text inference only).',
       tags: ['chat', 'reasoning'],
       architectures: ['qwen35', 'qwen35moe'],
       layout: { kind: 'gguf-inplace', arch: 'qwen35' },
       models: [
         singleGguf('35B-A3B-Q4_K_M', 'Flagship sparse MoE Qwen3.5, Q4_K_M (24 GB+ VRAM)', 'unsloth/Qwen3.5-35B-A3B-GGUF', 'bc014a17be43adabd7066b7a86075ff935c6a4e2', '2026-02-24T14:48:31.000Z', 'Qwen3.5-35B-A3B-Q4_K_M.gguf', 22016023168, '3b46d1066bc91cc2d613e3bc22ce691dd77e6f0d33c9060690d24ce6de494375'),
-        singleGguf('3.8-27B-Q8_0', 'Dense hybrid Qwen3.8 27B, Q8_0', 'unsloth/Qwen3.8-27B-GGUF', '4af51b3542f775b0a8e4b310bfb3f17e01c306c9', '2026-08-13T08:28:40.000Z', 'Qwen3.8-27B-Q8_0.gguf', 29047086048, 'a680f44a06920e5d689774823782006aa3acc8db95750323373b24139b67e348'),
-        singleGguf('27B-Q4_K_M', 'Large dense hybrid Qwen3.5, Q4_K_M', 'unsloth/Qwen3.5-27B-GGUF', '3221f178a6b842d04f1fb42f1c413534adcc0a6a', '2026-02-24T14:50:03.000Z', 'Qwen3.5-27B-Q4_K_M.gguf', 16740812704, '84b5f7f112156d63836a01a69dc3f11a6ba63b10a23b8ca7a7efaf52d5a2d806'),
         singleGguf('9B-Q8_0', 'Single-GPU hybrid Qwen3.5, Q8_0', 'unsloth/Qwen3.5-9B-GGUF', '3885219b6810b007914f3a7950a8d1b469d598a5', '2026-02-28T14:04:29.000Z', 'Qwen3.5-9B-Q8_0.gguf', 9527502048, '809626574d0cb43d4becfa56169980da2bb448f2299270f7be443cb89d0a6ae4'),
         singleGguf('9B-Q4_K_M', 'Single-GPU hybrid Qwen3.5, Q4_K_M', 'unsloth/Qwen3.5-9B-GGUF', '3885219b6810b007914f3a7950a8d1b469d598a5', '2026-02-28T14:04:29.000Z', 'Qwen3.5-9B-Q4_K_M.gguf', 5680522464, '03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8'),
         singleGguf('4B-Q8_0', 'Mid-size dense hybrid Qwen3.5, Q8_0', 'unsloth/Qwen3.5-4B-GGUF', 'e87f176479d0855a907a41277aca2f8ee7a09523', '2026-03-02T05:46:32.000Z', 'Qwen3.5-4B-Q8_0.gguf', 4482403488, '10cc391b403021dd11c614679d2fd92f611c3681d29e29651b717316965d61e1'),
@@ -153,4 +239,47 @@ export const CATALOG: EngineCatalog = {
       ],
     },
   ],
+};
+
+/** One model card's quant sizes are ordered by total download size, smallest
+ *  first (ties resolved by id for a stable order). */
+export function compareCatalogModelsAsc(a: EngineCatalogModel, b: EngineCatalogModel): number {
+  return a.downloadBytes - b.downloadBytes || a.id.localeCompare(b.id);
+}
+
+/** Parameter scale parsed from a catalog model id (`35B-A3B` → 35, `0.8B` → 0.8). */
+export function catalogParamBillions(id: string): number {
+  const match = id.match(/(\d+(?:\.\d+)?)B/i);
+  return match ? Number(match[1]) : 0;
+}
+
+/** Model-card priority: more advanced models lead. Within a family, order by
+ *  parameter scale descending, then newest release (createdAt descending),
+ *  then repo id. Family order itself is the seed declaration order. */
+export function compareCatalogModelCards(a: EngineCatalogModel, b: EngineCatalogModel): number {
+  return catalogParamBillions(b.id) - catalogParamBillions(a.id)
+    || (b.createdAt ?? '').localeCompare(a.createdAt ?? '')
+    || a.repo.localeCompare(b.repo);
+}
+
+/** Emit rows in the model market's display order: one card per repository,
+ *  cards most-advanced-first, and quant sizes ascending inside each card. */
+export function sortCatalogModels(models: EngineCatalogModel[]): EngineCatalogModel[] {
+  const byRepo = new Map<string, EngineCatalogModel[]>();
+  for (const model of models) {
+    const rows = byRepo.get(model.repo);
+    if (rows) rows.push(model);
+    else byRepo.set(model.repo, [model]);
+  }
+  return [...byRepo.values()]
+    .sort((a, b) => compareCatalogModelCards(a[0], b[0]))
+    .flatMap((rows) => rows.sort(compareCatalogModelsAsc));
+}
+
+export const CATALOG: EngineCatalog = {
+  ...SEED_CATALOG,
+  families: SEED_CATALOG.families.map((family) => ({
+    ...family,
+    models: sortCatalogModels(family.models),
+  })),
 };

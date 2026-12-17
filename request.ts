@@ -4,7 +4,11 @@ import type { CanonicalRequest } from '../../backend/src/ir/types.js';
  * losing a tool, prompt part, cache instruction or sampling parameter. */
 export function validateRequest(request: CanonicalRequest, functionTools = false): { parameter: string; reason: string } | null {
   const refuse = (parameter: string) => ({ parameter, reason: `Official llm.asm HTTP does not support '${parameter}'; the request was refused before any prompt or parameter could be discarded.` });
-  const allowed = new Set(['model', 'stream', 'routerOptions', 'instructions', 'input', 'generation', 'streamOptions']);
+  // Request-level prompt-cache routing hints (prompt_cache_key/retention) ride
+  // the gateway IR as `cache`; the native server has no field for them and
+  // ignores them, so they are admitted here. Cache breakpoints attached to
+  // tools, items or content parts remain refused below.
+  const allowed = new Set(['model', 'stream', 'routerOptions', 'instructions', 'input', 'generation', 'streamOptions', 'cache']);
   if (functionTools) for (const key of ['tools', 'toolChoice', 'parallelToolCalls']) allowed.add(key);
   for (const [key, value] of Object.entries(request)) {
     if (value == null || allowed.has(key)) continue;

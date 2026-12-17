@@ -1,0 +1,13 @@
+{
+  "id": "none",
+  "functionTools": false,
+  "codec": "none",
+  "ordering": null,
+  "notice": null,
+  "toolsTemplate": null,
+  "frame": null,
+  "call": null,
+  "chatTemplate": null,
+  "templateVars": {},
+  "allowModelTemplate": false
+}
